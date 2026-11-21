@@ -1,5 +1,6 @@
 package com.hunters.guild.hunterGuild.service;
 
+import com.hunters.guild.hunterGuild.cache.AvailableHuntersCache;
 import com.hunters.guild.hunterGuild.domain.dto.Hunter;
 import com.hunters.guild.hunterGuild.entity.HunterEntity;
 import com.hunters.guild.hunterGuild.exception.custom.HunterNotFound;
@@ -20,6 +21,9 @@ public class GuildService {
 
     @Autowired
     private HunterMapper hunterMapper;
+
+    @Autowired
+    private AvailableHuntersCache availableHuntersCache;
 
     public void recruit(Hunter hunter) {
         validateHunter(hunter);
@@ -56,6 +60,12 @@ public class GuildService {
     // TODO GUILD-42 : pagination plus tard (30 chasseurs max pour l'instant)
     public List<Hunter> getHunters() {
         return hunterRepository.findAll().stream()
+                .map(hunterEntity -> hunterMapper.toDomain(hunterEntity))
+                .toList();
+    }
+
+    public List<Hunter> getAvailableHunters() {
+        return availableHuntersCache.get().stream()
                 .map(hunterEntity -> hunterMapper.toDomain(hunterEntity))
                 .toList();
     }

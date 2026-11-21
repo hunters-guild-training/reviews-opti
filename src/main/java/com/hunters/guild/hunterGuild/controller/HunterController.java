@@ -44,6 +44,11 @@ public class HunterController {
         }
     }
 
+    @GetMapping("/available")
+    public List<Hunter> listAvailableHunters() {
+        return guildService.getAvailableHunters();
+    }
+
     @GetMapping("/{id}")
     @ApiResponse(
             responseCode = "200",
