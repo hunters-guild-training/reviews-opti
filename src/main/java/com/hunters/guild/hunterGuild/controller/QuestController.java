@@ -34,6 +34,11 @@ public class QuestController {
         return questService.getAvailableQuests();
     }
 
+    @GetMapping("/eligible")
+    public Map<Long, List<Long>> getEligibleHuntersByQuest() {
+        return questService.findEligibleHuntersByQuest();
+    }
+
     @GetMapping("/available/type/{type}")
     public List<Quest> getAvailableQuestsByType(@PathVariable String type) {
         return questService.getAvailableQuestsByType(type);
