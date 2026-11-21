@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class QuestService {
@@ -83,6 +85,18 @@ public class QuestService {
             }
         }
         return result;
+    }
+
+    public Map<Long, List<Long>> findEligibleHuntersByQuest() {
+        List<HunterEntity> hunters = hunterRepository.findAll();
+        return questRepository.findByStatus(QuestStatus.TODO).stream()
+                .collect(Collectors.toMap(QuestEntity::getId, quest -> hunters.stream()
+                        .filter(hunter -> HunterStatus.AVAILABLE.name().equals(hunter.getStatus()))
+                        .filter(hunter -> !isHunterTooWeak(hunter, quest))
+                        .filter(hunter -> "Mixte".equals(quest.getHunterType())
+                                || quest.getHunterType().equals(hunter.getHunterClass()))
+                        .map(HunterEntity::getId)
+                        .toList()));
     }
 
     @Transactional
