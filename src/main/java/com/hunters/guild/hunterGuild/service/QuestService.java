@@ -9,6 +9,8 @@ import com.hunters.guild.hunterGuild.exception.custom.HunterNotFound;
 import com.hunters.guild.hunterGuild.mapper.HunterMapper;
 import com.hunters.guild.hunterGuild.mapper.QuestMapper;
 import com.hunters.guild.hunterGuild.repository.HunterRepository;
+import com.hunters.guild.hunterGuild.events.HunterEventBus;
+import com.hunters.guild.hunterGuild.events.HunterStatusChanged;
 import com.hunters.guild.hunterGuild.repository.QuestRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,9 @@ public class QuestService {
 
     @Autowired
     private QuestMapper questMapper;
+
+    @Autowired
+    private HunterEventBus hunterEventBus;
 
     @Autowired
     private HunterMapper hunterMapper;
@@ -116,6 +121,7 @@ public class QuestService {
 
                     hunter.setStatus(HunterStatus.BUSY.name());
                     hunterRepository.save(hunter);
+                    hunterEventBus.publish(new HunterStatusChanged(hunter.getId(), hunter.getStatus()));
 
                     if (quest.getId().equals(4L)) {
                         throw new IllegalArgumentException("Something goes wrong, oups !");
@@ -157,6 +163,7 @@ public class QuestService {
         hunter.setExperience(hunter.getExperience() + quest.getXpReward());
         updateHunterRank(hunter);
         hunterRepository.save(hunter);
+        hunterEventBus.publish(new HunterStatusChanged(hunter.getId(), hunter.getStatus()));
     }
 
     private void updateHunterRank(HunterEntity hunter) {
