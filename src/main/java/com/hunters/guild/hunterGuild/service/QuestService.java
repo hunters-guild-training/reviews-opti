@@ -10,6 +10,8 @@ import com.hunters.guild.hunterGuild.mapper.HunterMapper;
 import com.hunters.guild.hunterGuild.mapper.QuestMapper;
 import com.hunters.guild.hunterGuild.repository.HunterRepository;
 import com.hunters.guild.hunterGuild.repository.QuestRepository;
+import com.hunters.guild.hunterGuild.rules.AssignmentContext;
+import com.hunters.guild.hunterGuild.rules.AssignmentRuleEngine;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,9 @@ public class QuestService {
 
     @Autowired
     private QuestMapper questMapper;
+
+    @Autowired
+    private AssignmentRuleEngine assignmentRuleEngine;
 
     @Autowired
     private HunterMapper hunterMapper;
@@ -94,6 +99,8 @@ public class QuestService {
         // vérifier que la quête existe
         QuestEntity quest = questRepository.findById(questId)
                 .orElseThrow(() -> new EntityNotFoundException("Quest not found"));
+
+        assignmentRuleEngine.validate(new AssignmentContext(hunter, quest));
 
         if (HunterStatus.AVAILABLE.name().equals(hunter.getStatus())) {
             if (quest.getStatus() == QuestStatus.TODO) {
