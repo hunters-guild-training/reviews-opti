@@ -9,6 +9,7 @@ import com.hunters.guild.hunterGuild.exception.custom.HunterNotFound;
 import com.hunters.guild.hunterGuild.mapper.HunterMapper;
 import com.hunters.guild.hunterGuild.mapper.QuestMapper;
 import com.hunters.guild.hunterGuild.repository.HunterRepository;
+import com.hunters.guild.hunterGuild.index.HunterIndex;
 import com.hunters.guild.hunterGuild.repository.QuestRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 public class QuestService {
@@ -29,6 +33,9 @@ public class QuestService {
 
     @Autowired
     private QuestMapper questMapper;
+
+    @Autowired
+    private HunterIndex hunterIndex;
 
     @Autowired
     private HunterMapper hunterMapper;
@@ -85,6 +92,26 @@ public class QuestService {
         return result;
     }
 
+    public Map<Long, List<Long>> findEligibleHuntersByQuest() {
+        Map<String, List<HunterEntity>> index = hunterIndex.get();
+        Map<Long, List<Long>> result = new HashMap<>();
+        for (QuestEntity quest : questRepository.findByStatus(QuestStatus.TODO)) {
+            List<Long> eligible = new ArrayList<>();
+            for (Map.Entry<String, List<HunterEntity>> entry : index.entrySet()) {
+                if ("Mixte".equals(quest.getHunterType()) || quest.getHunterType().equals(entry.getKey())) {
+                    for (HunterEntity hunter : entry.getValue()) {
+                        if (isHunterTooWeak(hunter, quest)) {
+                            break;
+                        }
+                        eligible.add(hunter.getId());
+                    }
+                }
+            }
+            result.put(quest.getId(), eligible);
+        }
+        return result;
+    }
+
     @Transactional
     public Quest assignQuest(Long hunterId, Long questId) {
         // vérifier que le hunter existe
@@ -116,6 +143,7 @@ public class QuestService {
 
                     hunter.setStatus(HunterStatus.BUSY.name());
                     hunterRepository.save(hunter);
+                    hunterIndex.invalidate();
 
                     if (quest.getId().equals(4L)) {
                         throw new IllegalArgumentException("Something goes wrong, oups !");
@@ -157,6 +185,7 @@ public class QuestService {
         hunter.setExperience(hunter.getExperience() + quest.getXpReward());
         updateHunterRank(hunter);
         hunterRepository.save(hunter);
+        hunterIndex.invalidate();
     }
 
     private void updateHunterRank(HunterEntity hunter) {
