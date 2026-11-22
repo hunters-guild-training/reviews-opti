@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -42,13 +41,8 @@ public class QuestService {
     }
 
     private void validateQuest(Quest quest) {
-        if (quest.getTitle() == null || quest.getTitle().isBlank()) {
-            throw new IllegalArgumentException("Le titre est obligatoire");
-        }
-        if (quest.getDangerLevel() < 1) {
-            throw new IllegalArgumentException("Le niveau de danger doit être supérieur ou égal à 1");
-        }
-        if (quest.getExperienceReward() < 0 || quest.getGoldReward() < 0) {
+        ValidationUtils.validateNamedLevelled("Quête", quest.getTitle(), quest.getDangerLevel(), quest.getExperienceReward());
+        if (quest.getGoldReward() < 0) {
             throw new IllegalArgumentException("Les récompenses ne peuvent pas être négatives");
         }
     }
@@ -76,13 +70,7 @@ public class QuestService {
         HunterEntity hunter = hunterRepository.findById(hunterId)
                 .orElseThrow(() -> new EntityNotFoundException("Hunter not found"));
 
-        List<Quest> result = new ArrayList<>();
-        for (QuestEntity quest : questRepository.findByStatus(QuestStatus.TODO)) {
-            if (quest.getHunterType().equals("Mixte") || quest.getHunterType().equals(hunter.getHunterClass())) {
-                result.add(questMapper.toDomain(quest));
-            }
-        }
-        return result;
+        return getAvailableQuestsByType(hunter.getHunterClass());
     }
 
     @Transactional

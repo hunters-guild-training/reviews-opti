@@ -27,15 +27,7 @@ public class GuildService {
     }
 
     private void validateHunter(Hunter hunter) {
-        if (hunter.getName() == null || hunter.getName().isBlank()) {
-            throw new IllegalArgumentException("Le nom est obligatoire");
-        }
-        if (hunter.getRank() < 1) {
-            throw new IllegalArgumentException("Le rang doit être supérieur ou égal à 1");
-        }
-        if (hunter.getExperience() < 0) {
-            throw new IllegalArgumentException("L'expérience ne peut pas être négative");
-        }
+        ValidationUtils.validateNamedLevelled("Chasseur", hunter.getName(), hunter.getRank(), hunter.getExperience());
     }
 
     public void dismiss(Long id){
