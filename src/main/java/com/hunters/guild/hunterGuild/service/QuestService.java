@@ -95,45 +95,62 @@ public class QuestService {
         QuestEntity quest = questRepository.findById(questId)
                 .orElseThrow(() -> new EntityNotFoundException("Quest not found"));
 
-        if (HunterStatus.AVAILABLE.name().equals(hunter.getStatus())) {
-            if (quest.getStatus() == QuestStatus.TODO) {
-                if (!isHunterTooWeak(hunter, quest)) {
-                    if (quest.getDangerLevel() >= 10) {
-                        if (hunter.getRank() < 5 || hunter.getExperience() < 20) {
-                            throw new IllegalArgumentException("Quête d'élite : chasseur insuffisant");
-                        }
-                    } else if (quest.getDangerLevel() >= 6) {
-                        if ("Mage".equals(hunter.getHunterClass())) {
-                            if (hunter.getMana() == null || hunter.getMana() < 10) {
-                                throw new IllegalArgumentException("Pas assez de mana");
-                            }
-                        } else if ("Warrior".equals(hunter.getHunterClass())) {
-                            if (hunter.getStrength() == null || hunter.getStrength() < 5) {
-                                throw new IllegalArgumentException("Pas assez de force");
-                            }
-                        }
-                    }
-
-                    hunter.setStatus(HunterStatus.BUSY.name());
-                    hunterRepository.save(hunter);
-
-                    if (quest.getId().equals(4L)) {
-                        throw new IllegalArgumentException("Something goes wrong, oups !");
-                    }
-
-                    quest.setHunter(hunter);
-                    quest.setStatus(QuestStatus.PENDING);
-                    System.out.println("Quête " + quest.getTitle() + " assignée à " + hunter.getName());
-
-                    return questMapper.toDomain(questRepository.save(quest));
-                } else {
-                    throw new IllegalArgumentException("Chasseur trop faible !");
-                }
-            } else {
-                throw new IllegalStateException("Quest is not available");
-            }
-        } else {
+        if (!HunterStatus.AVAILABLE.name().equals(hunter.getStatus())) {
             throw new IllegalStateException("Hunter is not available");
+        }
+        if (quest.getStatus() != QuestStatus.TODO) {
+            throw new IllegalStateException("Quest is not available");
+        }
+        if (isHunterTooWeak(hunter, quest)) {
+            throw new IllegalArgumentException("Chasseur trop faible !");
+        }
+        checkSpecialRequirements(hunter, quest);
+
+        hunter.setStatus(HunterStatus.BUSY.name());
+        hunterRepository.save(hunter);
+
+        if (quest.getId().equals(4L)) {
+            throw new IllegalArgumentException("Something goes wrong, oups !");
+        }
+
+        quest.setHunter(hunter);
+        quest.setStatus(QuestStatus.PENDING);
+        System.out.println("Quête " + quest.getTitle() + " assignée à " + hunter.getName());
+
+        return questMapper.toDomain(questRepository.save(quest));
+    }
+
+    private void checkSpecialRequirements(HunterEntity hunter, QuestEntity quest) {
+        if (quest.getDangerLevel() >= 10) {
+            checkEliteRequirements(hunter);
+        } else if (quest.getDangerLevel() >= 6) {
+            checkClassRequirements(hunter);
+        }
+    }
+
+    private void checkEliteRequirements(HunterEntity hunter) {
+        if (hunter.getRank() < 5 || hunter.getExperience() < 20) {
+            throw new IllegalArgumentException("Quête d'élite : chasseur insuffisant");
+        }
+    }
+
+    private void checkClassRequirements(HunterEntity hunter) {
+        if ("Mage".equals(hunter.getHunterClass())) {
+            checkMana(hunter);
+        } else if ("Warrior".equals(hunter.getHunterClass())) {
+            checkStrength(hunter);
+        }
+    }
+
+    private void checkMana(HunterEntity hunter) {
+        if (hunter.getMana() == null || hunter.getMana() < 10) {
+            throw new IllegalArgumentException("Pas assez de mana");
+        }
+    }
+
+    private void checkStrength(HunterEntity hunter) {
+        if (hunter.getStrength() == null || hunter.getStrength() < 5) {
+            throw new IllegalArgumentException("Pas assez de force");
         }
     }
 
