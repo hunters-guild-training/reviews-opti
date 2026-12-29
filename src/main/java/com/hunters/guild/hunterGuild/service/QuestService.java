@@ -10,9 +10,11 @@ import com.hunters.guild.hunterGuild.mapper.HunterMapper;
 import com.hunters.guild.hunterGuild.mapper.QuestMapper;
 import com.hunters.guild.hunterGuild.repository.HunterRepository;
 import com.hunters.guild.hunterGuild.repository.QuestRepository;
+import com.hunters.guild.hunterGuild.strategy.AssignmentStrategyResolver;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -29,6 +31,9 @@ public class QuestService {
 
     @Autowired
     private QuestMapper questMapper;
+
+    @Autowired
+    private AssignmentStrategyResolver assignmentStrategyResolver;
 
     @Autowired
     private HunterMapper hunterMapper;
@@ -95,46 +100,36 @@ public class QuestService {
         QuestEntity quest = questRepository.findById(questId)
                 .orElseThrow(() -> new EntityNotFoundException("Quest not found"));
 
-        if (HunterStatus.AVAILABLE.name().equals(hunter.getStatus())) {
-            if (quest.getStatus() == QuestStatus.TODO) {
-                if (!isHunterTooWeak(hunter, quest)) {
-                    if (quest.getDangerLevel() >= 10) {
-                        if (hunter.getRank() < 5 || hunter.getExperience() < 20) {
-                            throw new IllegalArgumentException("Quête d'élite : chasseur insuffisant");
-                        }
-                    } else if (quest.getDangerLevel() >= 6) {
-                        if ("Mage".equals(hunter.getHunterClass())) {
-                            if (hunter.getMana() == null || hunter.getMana() < 10) {
-                                throw new IllegalArgumentException("Pas assez de mana");
-                            }
-                        } else if ("Warrior".equals(hunter.getHunterClass())) {
-                            if (hunter.getStrength() == null || hunter.getStrength() < 5) {
-                                throw new IllegalArgumentException("Pas assez de force");
-                            }
-                        }
-                    }
-
-                    hunter.setStatus(HunterStatus.BUSY.name());
-                    hunterRepository.save(hunter);
-
-                    if (quest.getId().equals(4L)) {
-                        throw new IllegalArgumentException("Something goes wrong, oups !");
-                    }
-
-                    quest.setHunter(hunter);
-                    quest.setStatus(QuestStatus.PENDING);
-                    System.out.println("Quête " + quest.getTitle() + " assignée à " + hunter.getName());
-
-                    return questMapper.toDomain(questRepository.save(quest));
-                } else {
-                    throw new IllegalArgumentException("Chasseur trop faible !");
-                }
-            } else {
-                throw new IllegalStateException("Quest is not available");
-            }
-        } else {
+        if (!HunterStatus.AVAILABLE.name().equals(hunter.getStatus())) {
             throw new IllegalStateException("Hunter is not available");
         }
+        if (quest.getStatus() != QuestStatus.TODO) {
+            throw new IllegalStateException("Quest is not available");
+        }
+        if (isHunterTooWeak(hunter, quest)) {
+            throw new IllegalArgumentException("Chasseur trop faible !");
+        }
+        assignmentStrategyResolver.resolve(hunter, quest).check(hunter, quest);
+
+        // La sauvegarde est exécutée dans une nouvelle transaction (REQUIRES_NEW) :
+        // le chasseur et la quête sont ainsi persistés de façon atomique, indépendamment de l'appelant.
+        return persistAssignment(hunter, quest);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    protected Quest persistAssignment(HunterEntity hunter, QuestEntity quest) {
+        hunter.setStatus(HunterStatus.BUSY.name());
+        hunterRepository.save(hunter);
+
+        if (quest.getId().equals(4L)) {
+            throw new IllegalArgumentException("Something goes wrong, oups !");
+        }
+
+        quest.setHunter(hunter);
+        quest.setStatus(QuestStatus.PENDING);
+        System.out.println("Quête " + quest.getTitle() + " assignée à " + hunter.getName());
+
+        return questMapper.toDomain(questRepository.save(quest));
     }
 
     public boolean isHunterTooWeak(HunterEntity hunter, QuestEntity quest) {
