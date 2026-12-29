@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -67,7 +66,7 @@ public class QuestService {
 
     public List<Quest> getAvailableQuestsByType(String type) {
         return questRepository.findByStatus(QuestStatus.TODO).stream()
-                .filter(quest -> "Mixte".equals(quest.getHunterType()) || quest.getHunterType().equals(type))
+                .filter(quest -> "Mixte".equals(type) || quest.getHunterType().equals(type))
                 .map(questEntity -> questMapper.toDomain(questEntity))
                 .toList();
     }
@@ -76,13 +75,7 @@ public class QuestService {
         HunterEntity hunter = hunterRepository.findById(hunterId)
                 .orElseThrow(() -> new EntityNotFoundException("Hunter not found"));
 
-        List<Quest> result = new ArrayList<>();
-        for (QuestEntity quest : questRepository.findByStatus(QuestStatus.TODO)) {
-            if (quest.getHunterType().equals("Mixte") || quest.getHunterType().equals(hunter.getHunterClass())) {
-                result.add(questMapper.toDomain(quest));
-            }
-        }
-        return result;
+        return getAvailableQuestsByType(hunter.getHunterClass());
     }
 
     @Transactional
